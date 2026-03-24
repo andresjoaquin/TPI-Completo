@@ -1,0 +1,31 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.log
+.vs/
+.vscode/
+*.userprefs
+*.pidb
+*.sln.DotSettings
+
+# Visual Studio Solutions
+*.sln.DotSettings.user
+*.dll.config
+*.exe.config
+*.vsidx
+*.vsix
+
+# ASP.NET Core
+appsettings.Development.json
+appsettings.Production.json
+wwwroot/lib/
+
+# Entity Framework
+*.edmx.diagram
+*.edmx.sql
+
+# macOS
+.DS_Store
