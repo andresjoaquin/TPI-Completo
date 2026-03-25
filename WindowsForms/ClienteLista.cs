@@ -68,7 +68,7 @@ namespace WindowsForms
         private async void Clientes_Load(object sender, EventArgs e)
         {
             await ConfigureButtonPermissions();
-            this.GetByCriteriaAndLoad();
+            await this.GetByCriteriaAndLoad();
         }
 
         private async Task ConfigureButtonPermissions()
@@ -91,75 +91,110 @@ namespace WindowsForms
             eliminarButton.Tag = canDelete;
         }
 
-        private void agregarButton_Click(object sender, EventArgs e)
+        private async void agregarButton_Click(object sender, EventArgs e)
         {
             ClienteDTO clienteNuevo = new ClienteDTO();
             ClienteDetalle clienteDetalle = new ClienteDetalle(FormMode.Add, clienteNuevo);
 
             clienteDetalle.ShowDialog();
 
-            this.GetByCriteriaAndLoad();
+            await this.GetByCriteriaAndLoad();
         }
 
         private async void actualizarButton_Click(object sender, EventArgs e)
         {
-            int id = this.SelectedItem().Id;
+            try
+            {
+                DeshabilitarControles();
 
-            ClienteDTO cliente = await ClienteApiClient.GetAsync(id);
+                int id = this.SelectedItem().Id;
+                ClienteDTO cliente = await ClienteApiClient.GetAsync(id);
 
-            ClienteDetalle clienteDetalle = new ClienteDetalle(FormMode.Update, cliente);
+                ClienteDetalle clienteDetalle = new ClienteDetalle(FormMode.Update, cliente);
+                clienteDetalle.ShowDialog();
 
-            clienteDetalle.ShowDialog();
-
-            this.GetByCriteriaAndLoad();
+                await this.GetByCriteriaAndLoad();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al actualizar cliente: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                HabilitarControles();
+            }
         }
 
         private async void eliminarButton_Click(object sender, EventArgs e)
         {
             ClienteDTO cliente = this.SelectedItem();
-            
+
             var result = MessageBox.Show($"¿Está seguro que desea eliminar el cliente {cliente.Nombre} {cliente.Apellido} ({cliente.Email})?", "Confirmar eliminación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            
+
             if (result == DialogResult.Yes)
             {
-                await ClienteApiClient.DeleteAsync(cliente.Id);
-                this.GetByCriteriaAndLoad();
+                try
+                {
+                    DeshabilitarControles();
+                    await ClienteApiClient.DeleteAsync(cliente.Id);
+                    await this.GetByCriteriaAndLoad();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error al eliminar cliente: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    HabilitarControles();
+                }
             }
         }
 
-        private async void GetByCriteriaAndLoad(string texto = "")
+        private async Task GetByCriteriaAndLoad(string texto = "")
         {
-            this.clientesDataGridView.DataSource = null;
-            
-            IEnumerable<ClienteDTO> clientes;
-            if (string.IsNullOrWhiteSpace(texto))
+            try
             {
-                clientes = await ClienteApiClient.GetAllAsync();
-            }
-            else
-            {
-                clientes = await ClienteApiClient.GetByCriteriaAsync(texto);
-            }
-            
-            this.clientesDataGridView.DataSource = clientes;
+                DeshabilitarControles();
+                this.clientesDataGridView.DataSource = null;
 
-            // Solo manejar Enabled/Disabled si los botones son visibles (tienen permisos)
-            bool canUpdate = actualizarButton.Tag is bool updatePermission && updatePermission;
-            bool canDelete = eliminarButton.Tag is bool deletePermission && deletePermission;
+                IEnumerable<ClienteDTO> clientes;
+                if (string.IsNullOrWhiteSpace(texto))
+                {
+                    clientes = await ClienteApiClient.GetAllAsync();
+                }
+                else
+                {
+                    clientes = await ClienteApiClient.GetByCriteriaAsync(texto);
+                }
 
-            if (this.clientesDataGridView.Rows.Count > 0)
-            {
-                this.clientesDataGridView.Rows[0].Selected = true;
-                
-                // Solo habilitar si tiene permisos Y hay elementos
-                if (canDelete) this.eliminarButton.Enabled = true;
-                if (canUpdate) this.actualizarButton.Enabled = true;
+                this.clientesDataGridView.DataSource = clientes;
+
+                // Solo manejar Enabled/Disabled si los botones son visibles (tienen permisos)
+                bool canUpdate = actualizarButton.Tag is bool updatePermission && updatePermission;
+                bool canDelete = eliminarButton.Tag is bool deletePermission && deletePermission;
+
+                if (this.clientesDataGridView.Rows.Count > 0)
+                {
+                    this.clientesDataGridView.Rows[0].Selected = true;
+
+                    // Solo habilitar si tiene permisos Y hay elementos
+                    if (canDelete) this.eliminarButton.Enabled = true;
+                    if (canUpdate) this.actualizarButton.Enabled = true;
+                }
+                else
+                {
+                    // Solo deshabilitar si son visibles
+                    if (canDelete) this.eliminarButton.Enabled = false;
+                    if (canUpdate) this.actualizarButton.Enabled = false;
+                }
             }
-            else
+            catch (Exception ex)
             {
-                // Solo deshabilitar si son visibles
-                if (canDelete) this.eliminarButton.Enabled = false;
-                if (canUpdate) this.actualizarButton.Enabled = false;
+                MessageBox.Show($"Error al cargar clientes: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                HabilitarControles();
             }
         }
 
@@ -172,10 +207,29 @@ namespace WindowsForms
             return cliente;
         }
 
-        private void buscarButton_Click(object sender, EventArgs e)
+        private async void buscarButton_Click(object sender, EventArgs e)
         {
             string texto = this.buscarTextBox.Text.Trim();
-            this.GetByCriteriaAndLoad(texto);
+            await this.GetByCriteriaAndLoad(texto);
+        }
+
+        private void DeshabilitarControles()
+        {
+            buscarButton.Enabled = false;
+            buscarTextBox.Enabled = false;
+            agregarButton.Enabled = false;
+            actualizarButton.Enabled = false;
+            eliminarButton.Enabled = false;
+            clientesDataGridView.Enabled = false;
+        }
+
+        private void HabilitarControles()
+        {
+            buscarButton.Enabled = true;
+            buscarTextBox.Enabled = true;
+            agregarButton.Enabled = true;
+            clientesDataGridView.Enabled = true;
+            // actualizar y eliminar se habilitan según permisos y datos en GetByCriteriaAndLoad
         }
 
     }

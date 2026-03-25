@@ -63,7 +63,7 @@ namespace WindowsForms
         private async void Pedidos_Load(object sender, EventArgs e)
         {
             await ConfigureButtonPermissions();
-            this.LoadPedidos();
+            await this.LoadPedidos();
         }
 
         private async Task ConfigureButtonPermissions()
@@ -86,67 +86,102 @@ namespace WindowsForms
             eliminarButton.Tag = canDelete;
         }
 
-        private void agregarButton_Click(object sender, EventArgs e)
+        private async void agregarButton_Click(object sender, EventArgs e)
         {
             PedidoDTO pedidoNuevo = new PedidoDTO();
             PedidoDetalle pedidoDetalle = new PedidoDetalle(FormMode.Add, pedidoNuevo);
 
             pedidoDetalle.ShowDialog();
 
-            this.LoadPedidos();
+            await this.LoadPedidos();
         }
 
         private async void actualizarButton_Click(object sender, EventArgs e)
         {
-            int id = this.SelectedItem().Id;
+            try
+            {
+                DeshabilitarControles();
 
-            PedidoDTO pedido = await PedidoApiClient.GetAsync(id);
+                int id = this.SelectedItem().Id;
+                PedidoDTO pedido = await PedidoApiClient.GetAsync(id);
 
-            PedidoDetalle pedidoDetalle = new PedidoDetalle(FormMode.Update, pedido);
+                PedidoDetalle pedidoDetalle = new PedidoDetalle(FormMode.Update, pedido);
+                pedidoDetalle.ShowDialog();
 
-            pedidoDetalle.ShowDialog();
-
-            this.LoadPedidos();
+                await this.LoadPedidos();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al actualizar pedido: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                HabilitarControles();
+            }
         }
 
         private async void eliminarButton_Click(object sender, EventArgs e)
         {
             PedidoDTO pedido = this.SelectedItem();
-            
+
             var result = MessageBox.Show($"¿Está seguro que desea eliminar el pedido #{pedido.Id} del cliente {pedido.ClienteNombre}?", "Confirmar eliminación", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-            
+
             if (result == DialogResult.Yes)
             {
-                await PedidoApiClient.DeleteAsync(pedido.Id);
-                this.LoadPedidos();
+                try
+                {
+                    DeshabilitarControles();
+                    await PedidoApiClient.DeleteAsync(pedido.Id);
+                    await this.LoadPedidos();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error al eliminar pedido: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    HabilitarControles();
+                }
             }
         }
 
-        private async void LoadPedidos()
+        private async Task LoadPedidos()
         {
-            this.pedidosDataGridView.DataSource = null;
-            
-            IEnumerable<PedidoDTO> pedidos = await PedidoApiClient.GetAllAsync();
-            
-            this.pedidosDataGridView.DataSource = pedidos;
-
-            // Solo manejar Enabled/Disabled si los botones son visibles (tienen permisos)
-            bool canUpdate = actualizarButton.Tag is bool updatePermission && updatePermission;
-            bool canDelete = eliminarButton.Tag is bool deletePermission && deletePermission;
-
-            if (this.pedidosDataGridView.Rows.Count > 0)
+            try
             {
-                this.pedidosDataGridView.Rows[0].Selected = true;
-                
-                // Solo habilitar si tiene permisos Y hay elementos
-                if (canDelete) this.eliminarButton.Enabled = true;
-                if (canUpdate) this.actualizarButton.Enabled = true;
+                DeshabilitarControles();
+                this.pedidosDataGridView.DataSource = null;
+
+                IEnumerable<PedidoDTO> pedidos = await PedidoApiClient.GetAllAsync();
+
+                this.pedidosDataGridView.DataSource = pedidos;
+
+                // Solo manejar Enabled/Disabled si los botones son visibles (tienen permisos)
+                bool canUpdate = actualizarButton.Tag is bool updatePermission && updatePermission;
+                bool canDelete = eliminarButton.Tag is bool deletePermission && deletePermission;
+
+                if (this.pedidosDataGridView.Rows.Count > 0)
+                {
+                    this.pedidosDataGridView.Rows[0].Selected = true;
+
+                    // Solo habilitar si tiene permisos Y hay elementos
+                    if (canDelete) this.eliminarButton.Enabled = true;
+                    if (canUpdate) this.actualizarButton.Enabled = true;
+                }
+                else
+                {
+                    // Solo deshabilitar si son visibles
+                    if (canDelete) this.eliminarButton.Enabled = false;
+                    if (canUpdate) this.actualizarButton.Enabled = false;
+                }
             }
-            else
+            catch (Exception ex)
             {
-                // Solo deshabilitar si son visibles
-                if (canDelete) this.eliminarButton.Enabled = false;
-                if (canUpdate) this.actualizarButton.Enabled = false;
+                MessageBox.Show($"Error al cargar pedidos: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                HabilitarControles();
             }
         }
 
@@ -157,6 +192,21 @@ namespace WindowsForms
             pedido = (PedidoDTO)pedidosDataGridView.SelectedRows[0].DataBoundItem;
 
             return pedido;
+        }
+
+        private void DeshabilitarControles()
+        {
+            agregarButton.Enabled = false;
+            actualizarButton.Enabled = false;
+            eliminarButton.Enabled = false;
+            pedidosDataGridView.Enabled = false;
+        }
+
+        private void HabilitarControles()
+        {
+            agregarButton.Enabled = true;
+            pedidosDataGridView.Enabled = true;
+            // actualizar y eliminar se habilitan según permisos y datos en LoadPedidos
         }
     }
 }

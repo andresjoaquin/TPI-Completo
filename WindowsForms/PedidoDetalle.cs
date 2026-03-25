@@ -53,11 +53,23 @@ namespace WindowsForms
 
         private async void Init(FormMode mode, PedidoDTO pedido)
         {
-            ConfigurarColumnas();
-            itemsLocales = new List<ItemPedidoDTO>();
-            await LoadClientes();
-            this.Mode = mode;
-            this.Pedido = pedido;
+            try
+            {
+                DeshabilitarControles();
+                ConfigurarColumnas();
+                itemsLocales = new List<ItemPedidoDTO>();
+                await LoadClientes();
+                this.Mode = mode;
+                this.Pedido = pedido;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al cargar datos: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                HabilitarControles();
+            }
         }
 
         private void ConfigurarColumnas()
@@ -118,21 +130,34 @@ namespace WindowsForms
         {
             if (this.ValidatePedido())
             {
-                this.Pedido.ClienteId = (int)clienteComboBox.SelectedValue;
-                this.Pedido.FechaPedido = DateTime.ParseExact(fechaPedidoTextBox.Text, "dd/MM/yyyy", null);
-                this.Pedido.Items = itemsLocales.ToList();
-
-                if (this.Mode == FormMode.Update)
+                try
                 {
-                    await PedidoApiClient.UpdateAsync(this.Pedido);
-                }
-                else
-                {
-                    await PedidoApiClient.AddAsync(this.Pedido);
-                }
+                    DeshabilitarControles();
 
-                this.DialogResult = DialogResult.OK;
-                this.Close();
+                    this.Pedido.ClienteId = (int)clienteComboBox.SelectedValue;
+                    this.Pedido.FechaPedido = DateTime.ParseExact(fechaPedidoTextBox.Text, "dd/MM/yyyy", null);
+                    this.Pedido.Items = itemsLocales.ToList();
+
+                    if (this.Mode == FormMode.Update)
+                    {
+                        await PedidoApiClient.UpdateAsync(this.Pedido);
+                    }
+                    else
+                    {
+                        await PedidoApiClient.AddAsync(this.Pedido);
+                    }
+
+                    this.DialogResult = DialogResult.OK;
+                    this.Close();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error al guardar pedido: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    HabilitarControles();
+                }
             }
         }
 
@@ -297,6 +322,28 @@ namespace WindowsForms
 
             totalProductosLabel.Text = $"Total Productos: {totalProductos}";
             totalPrecioLabel.Text = $"Total Precio: {totalPrecio:C2}";
+        }
+
+        private void DeshabilitarControles()
+        {
+            aceptarButton.Enabled = false;
+            cancelarButton.Enabled = false;
+            clienteComboBox.Enabled = false;
+            fechaPedidoTextBox.Enabled = false;
+            agregarButton.Enabled = false;
+            modificarButton.Enabled = false;
+            eliminarButton.Enabled = false;
+        }
+
+        private void HabilitarControles()
+        {
+            aceptarButton.Enabled = true;
+            cancelarButton.Enabled = true;
+            clienteComboBox.Enabled = true;
+            fechaPedidoTextBox.Enabled = true;
+            agregarButton.Enabled = true;
+            modificarButton.Enabled = true;
+            eliminarButton.Enabled = true;
         }
     }
 }

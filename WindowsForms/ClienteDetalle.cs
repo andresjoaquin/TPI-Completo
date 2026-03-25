@@ -58,9 +58,21 @@ namespace WindowsForms
 
         private async void Init(FormMode mode, ClienteDTO cliente)
         {
-            await LoadPaises();
-            this.Mode = mode;
-            this.Cliente = cliente;
+            try
+            {
+                DeshabilitarControles();
+                await LoadPaises();
+                this.Mode = mode;
+                this.Cliente = cliente;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al cargar datos: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                HabilitarControles();
+            }
         }
 
         private async Task LoadPaises()
@@ -76,22 +88,35 @@ namespace WindowsForms
         {
             if (this.ValidateCliente())
             {
-                this.Cliente.Nombre = nombreTextBox.Text;
-                this.Cliente.Apellido = apellidoTextBox.Text;
-                this.Cliente.Email = emailTextBox.Text;
-                this.Cliente.PaisId = (int)paisComboBox.SelectedValue;
-                this.Cliente.FechaAlta = DateTime.Parse(fechaAltaTextBox.Text);
-
-                if (this.Mode == FormMode.Update)
+                try
                 {
-                    await ClienteApiClient.UpdateAsync(this.Cliente);
-                }
-                else
-                {
-                    await ClienteApiClient.AddAsync(this.Cliente);
-                }
+                    DeshabilitarControles();
 
-                this.Close();
+                    this.Cliente.Nombre = nombreTextBox.Text;
+                    this.Cliente.Apellido = apellidoTextBox.Text;
+                    this.Cliente.Email = emailTextBox.Text;
+                    this.Cliente.PaisId = (int)paisComboBox.SelectedValue;
+                    this.Cliente.FechaAlta = DateTime.Parse(fechaAltaTextBox.Text);
+
+                    if (this.Mode == FormMode.Update)
+                    {
+                        await ClienteApiClient.UpdateAsync(this.Cliente);
+                    }
+                    else
+                    {
+                        await ClienteApiClient.AddAsync(this.Cliente);
+                    }
+
+                    this.Close();
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error al guardar cliente: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+                finally
+                {
+                    HabilitarControles();
+                }
             }
         }
 
@@ -177,6 +202,26 @@ namespace WindowsForms
             if (string.IsNullOrWhiteSpace(email))
                 return false;
             return Regex.IsMatch(email, @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+        }
+
+        private void DeshabilitarControles()
+        {
+            aceptarButton.Enabled = false;
+            cancelarButton.Enabled = false;
+            nombreTextBox.Enabled = false;
+            apellidoTextBox.Enabled = false;
+            emailTextBox.Enabled = false;
+            paisComboBox.Enabled = false;
+        }
+
+        private void HabilitarControles()
+        {
+            aceptarButton.Enabled = true;
+            cancelarButton.Enabled = true;
+            nombreTextBox.Enabled = true;
+            apellidoTextBox.Enabled = true;
+            emailTextBox.Enabled = true;
+            paisComboBox.Enabled = true;
         }
     }
 }

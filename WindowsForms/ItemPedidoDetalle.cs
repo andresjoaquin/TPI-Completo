@@ -51,9 +51,21 @@ namespace WindowsForms
 
         private async void Init(FormMode mode, ItemPedidoDTO item)
         {
-            await LoadProductos();
-            this.Mode = mode;
-            this.Item = item;
+            try
+            {
+                DeshabilitarControles();
+                await LoadProductos();
+                this.Mode = mode;
+                this.Item = item;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al cargar datos: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                HabilitarControles();
+            }
         }
 
         private async Task LoadProductos()
@@ -151,12 +163,37 @@ namespace WindowsForms
             // Auto-completar precio del Producto seleccionado
             if (productoComboBox.SelectedValue != null && productoComboBox.SelectedValue is int productoId)
             {
-                var producto = await ProductoApiClient.GetAsync(productoId);
-                if (producto != null)
+                try
                 {
-                    precioUnitarioTextBox.Text = producto.Precio.ToString("F2");
+                    var producto = await ProductoApiClient.GetAsync(productoId);
+                    if (producto != null)
+                    {
+                        precioUnitarioTextBox.Text = producto.Precio.ToString("F2");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error al cargar precio del producto: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             }
+        }
+
+        private void DeshabilitarControles()
+        {
+            aceptarButton.Enabled = false;
+            cancelarButton.Enabled = false;
+            productoComboBox.Enabled = false;
+            cantidadTextBox.Enabled = false;
+            precioUnitarioTextBox.Enabled = false;
+        }
+
+        private void HabilitarControles()
+        {
+            aceptarButton.Enabled = true;
+            cancelarButton.Enabled = true;
+            productoComboBox.Enabled = true;
+            cantidadTextBox.Enabled = true;
+            precioUnitarioTextBox.Enabled = true;
         }
     }
 }
